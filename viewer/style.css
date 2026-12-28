@@ -109,6 +109,7 @@ svg {
 }
 .download,
 .round,
+#levels,
 dialog {
   background: #0e1929c9;
   border: 1px solid var(--edge);
@@ -148,15 +149,51 @@ dialog {
   display: none;
 }
 #rotate[aria-pressed='true'],
-#layers[aria-pressed='true'] {
+#layers[aria-expanded='true'],
+#layers.cut {
   color: var(--cyan);
   border-color: #86f5ff75;
 }
+#levels,
 #floor-name {
   position: absolute;
   top: 50%;
   right: 56px;
   transform: translateY(-50%);
+}
+#levels {
+  width: 166px;
+  border-radius: 17px;
+  padding: 6px;
+  background: #0c1829ed;
+  max-height: 76dvh;
+  overflow-y: auto;
+}
+#levels button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0 13px;
+  min-height: 42px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+#levels button:focus-visible {
+  outline-offset: -2px;
+}
+#levels button:hover {
+  background: #ffffff10;
+}
+#levels button[aria-pressed='true'] {
+  color: var(--cyan);
+  background: #78d5ed1a;
+}
+#levels button[aria-pressed='true']::after {
+  content: '✓';
+}
+#levels:not([hidden]) ~ #floor-name {
+  display: none;
+}
+#floor-name {
   padding: 7px 12px;
   border-radius: 20px;
   color: var(--cyan);
@@ -288,6 +325,7 @@ form button {
     transform: translateX(50%);
     right: 50%;
   }
+  #levels,
   #floor-name {
     right: 50%;
     top: auto;
@@ -319,12 +357,14 @@ form button {
     margin-top: 3px;
   }
   .rail {
+    z-index: 3;
     top: 48%;
     right: 14px;
     bottom: auto;
     transform: translateY(-50%);
     flex-direction: column;
   }
+  #levels,
   #floor-name {
     top: 50%;
     right: 50px;

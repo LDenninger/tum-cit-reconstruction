@@ -1,4 +1,4 @@
-import { sequence, floorRenderer, groupFloors } from './layers.js';
+import { floorPicker, floorRenderer, groupFloors } from './layers.js';
 import { sampleTour, periods } from './tours.js';
 import { lighting, inflate, contactPass } from './lighting.js';
 import * as T from 'three';
@@ -161,7 +161,7 @@ async function start() {
   const lights = await lighting();
   const model = await unpack(lights);
   const renderInterior = contactPass(renderer);
-  const stack = sequence(layers, $('#floor-name'), reduced);
+  const stack = floorPicker(layers, $('#levels'), $('#floor-name'), reduced, chooseFloor);
   const exterior = floorRenderer(renderer, scene, camera, model, floorGrid, ground);
   scene.add(sun.target);
   renderer.shadowMap.needsUpdate = true;
@@ -233,7 +233,7 @@ async function start() {
   }
   function environment(i) {
     if (i) {
-      stack.reset();
+      stack.select(0, true);
       exterior.reset();
     }
     ground.visible = floorGrid.visible = !i;
@@ -397,7 +397,7 @@ async function start() {
       if (flight) advance(now, dt);
       else if (playing && current) applyPose(stepTour(current, dt));
       else {
-        if (stack.tick(dt, playing)) dirty = true;
+        if (stack.tick(dt)) dirty = true;
         if (playing) {
           camera.position
             .sub(orbit.target)
@@ -427,22 +427,17 @@ async function start() {
     times[current] = 0;
     go(current);
   };
-  layers.onclick = () => {
+  function chooseFloor(index) {
     if (current || flight?.i) go(0);
-    stack.toggle();
-    if (stack.active && !reduced.matches) setPlaying(true);
+    stack.select(index);
     dirty = true;
-  };
-  shots.forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        if (!i && !current && !flight && stack.active) {
-          if (reduced.matches) stack.reset();
-          else stack.toggle();
-          dirty = true;
-        } else go(i);
-      }),
-  );
+  }
+  shots.forEach((b, i) => {
+    b.onclick = () => {
+      if (!i && !current && !flight && stack.target) chooseFloor(0);
+      else go(i);
+    };
+  });
   window.addEventListener('resize', () => {
     const i = flight?.i ?? current;
     resize();
@@ -450,7 +445,7 @@ async function start() {
   });
   reduced.onchange = () => {
     if (reduced.matches) setPlaying(false);
-    stack.reset();
+    stack.select(stack.target, true);
     go(current, false);
   };
   resize();

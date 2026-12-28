@@ -15,75 +15,71 @@ const last = heights.length - 1;
 const clamp = (t) => Math.min(1, Math.max(0, t));
 const ease = (t) => t * t * (3 - 2 * t);
 
-export function sequence(button, label, reduced) {
-  let active = false;
+export function floorPicker(button, menu, label, reduced, onSelect) {
+  let target = 0;
   let progress = 0;
-  let direction = 1;
-  let hold = 0;
-  function update() {
-    button.setAttribute('aria-pressed', active);
-    button.title = reduced.matches
-      ? progress === last
-        ? 'Restore full building'
-        : 'Reveal next floor'
-      : active
-        ? 'Restore full building'
-        : 'Animate floors';
-    button.setAttribute('aria-label', button.title);
-    updateLabel();
+  const options = names.map((name, i) => {
+    const option = document.createElement('button');
+    option.textContent = name;
+    option.onclick = () => {
+      close();
+      button.focus();
+      onSelect(i);
+    };
+    menu.append(option);
+    return option;
+  });
+
+  function close() {
+    menu.hidden = true;
+    button.setAttribute('aria-expanded', false);
   }
-  function updateLabel() {
-    const name = names[Math.round(progress)];
-    if (label.textContent !== name) label.textContent = name;
-    const hidden = !active && !progress;
-    if (label.hidden !== hidden) label.hidden = hidden;
+  button.onclick = () => {
+    if (!menu.hidden) return close();
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', true);
+    options[target].focus();
+  };
+  function dismiss(event) {
+    if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close();
   }
-  function reset() {
-    active = false;
-    progress = hold = 0;
-    direction = 1;
-    update();
+  document.addEventListener('pointerdown', dismiss);
+  document.addEventListener('focusin', dismiss);
+  menu.onkeydown = (event) => {
+    if (event.key === 'Escape') {
+      close();
+      button.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const i = options.indexOf(document.activeElement);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      options[(i + step + names.length) % names.length].focus();
+    }
+  };
+
+  function select(index, instant = false) {
+    target = index;
+    if (instant || reduced.matches) progress = target;
+    options.forEach((option, i) => option.setAttribute('aria-pressed', i === target));
+    button.classList.toggle('cut', target !== 0);
+    label.textContent = names[target];
+    label.hidden = target === 0;
   }
-  reset();
+  select(0);
   return {
-    reset,
-    get active() {
-      return active;
+    select,
+    get target() {
+      return target;
     },
     get progress() {
       return progress;
     },
-    toggle() {
-      // With reduced motion each press advances a single storey.
-      if (reduced.matches) {
-        progress = (Math.round(progress) + 1) % names.length;
-        active = !!progress;
-        direction = progress === last ? -1 : 1;
-      } else {
-        active = !active;
-        direction = active && progress < last ? 1 : -1;
-      }
-      hold = 0;
-      update();
-    },
-    tick(dt, playing) {
-      if (reduced.matches || (!active && !progress)) return false;
-      if (active && !playing) return false;
-      if (hold > 0) {
-        hold -= dt;
-        return false;
-      }
-      // One reversible scalar drives both assembly and disassembly, including
-      // when the user changes direction while a slab is still in the air.
-      const next = direction > 0 ? Math.floor(progress) + 1 : Math.ceil(progress) - 1;
-      const delta = dt / (active ? 1.25 : 0.69);
-      if (Math.abs(next - progress) <= delta) {
-        progress = next;
-        if (progress === 0) direction = 1;
-        if (progress === last) direction = -1;
-        if (active) hold = progress === 0 || progress === last ? 2.4 : 1.65;
-      } else progress += direction * delta;
-      updateLabel();
+    tick(dt) {
+      if (progress === target) return false;
+      // Retarget from the current fractional lift, even halfway through a floor.
+      const step = dt / 0.72;
+      progress =
+        progress < target ? Math.min(target, progress + step) : Math.max(target, progress - step);
       return true;
     },
   };
