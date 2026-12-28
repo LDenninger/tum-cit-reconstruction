@@ -6,9 +6,11 @@ We asked **GPT-6.3 Astra** to reconstruct TUM’s Mathematics and Informatics bu
 
 About **38 minutes** after the prompt, Codex delivered an editable Blender scene with ten office wings, a library, three lecture halls and the twin parabolic slides in the Magistrale, the building’s central hall.
 
-![Aerial view of the TUM CIT building with numbered camera positions for the library, parabolic slides and Bauer lecture hall](viewer/teaser.png)
+[![Explore the TUM CIT building in 3D. Aerial view with camera positions for the library, parabolic slides and Bauer lecture hall.](viewer/teaser.png)](https://ldenninger.github.io/tum-cit-reconstruction/)
 
-[**Download the Blender model**](https://github.com/LDenninger/tum-cit-reconstruction/raw/refs/heads/main/MI%20Garching.blend) (37.4 MB) · Blender 5.3.1 · 27 camera views · 1 Blender unit = 1 metre
+[**Explore in 3D ↗**](https://ldenninger.github.io/tum-cit-reconstruction/) · [**Download the Blender model**](https://github.com/LDenninger/tum-cit-reconstruction/raw/refs/heads/main/MI%20Garching.blend) (37.4 MB)
+
+Blender 5.3.1 · 27 camera views · 1 Blender unit = 1 metre
 
 ## The prompt
 
