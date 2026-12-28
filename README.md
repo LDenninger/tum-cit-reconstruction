@@ -6,16 +6,21 @@ An editable Blender reconstruction of the Mathematics and Informatics building a
 
 ## Explore locally
 
-Download the repository as a ZIP and extract it, or clone it. Open **[index.html](index.html)** in a recent browser with WebGL 2. Keep the files together. The viewer runs offline without a server or build step.
+[Download the model and viewer](https://github.com/LDenninger/tum-cit-reconstruction/archive/refs/tags/v1.0.0.zip) and extract the ZIP. Open **[index.html](index.html)** in a browser with WebGL 2. Keep the files together. The viewer runs offline without a server or build step.
+
+Open **[MI Garching.blend](MI%20Garching.blend)** in Blender 5.3.1 to edit the scene or render one of 27 cameras in Cycles. One unit equals one metre. The scene includes packed room signs and environment lighting. Four notes in Blender’s Text Editor document the original reconstruction workspace.
+
+## Viewer controls
 
 - The overview slowly orbits the building. The **Magistrale** camera follows a 64-second figure eight beneath the bridges and past the slides. The other interior cameras follow shorter loops.
 - Switch views along the bottom to keep playing or stay paused. Each interior camera remembers its position on the route. Reset returns to its starting point. With reduced motion enabled, playback starts paused.
 - Drag to take control, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Press Play to resume the camera path.
 - Open **Layers** and choose one of the six previews. You can also use the arrow keys and press Enter to select a floor. The roof and upper floors lift off or settle back one at a time until the chosen floor is exposed. The overview keeps its angle, zoom and playback state. Choose **Full building** to restore the roof. The cuts follow the office wings and can bisect the library’s split levels.
 
-The [room atlas](plans/Room%20atlas.html), [mesh sections](Sections.html) and [44-second tour](tour.mp4) are separate files in the repository.
+## Optional downloads
 
-Open **[MI Garching.blend](MI%20Garching.blend)** in Blender 5.3.1 to edit the geometry or render one of 27 cameras in Cycles. One unit equals one metre. The scene includes packed room signs, environment lighting and four source notes in Blender’s Text Editor. The embedded notes also describe files in the original working directory. This repository contains the model and viewer, with a subset of the supporting data.
+- [44-second flythrough](https://github.com/LDenninger/tum-cit-reconstruction/releases/download/v1.0.0/tour.mp4) · MP4, 45.5 MB
+- [Supporting data](https://github.com/LDenninger/tum-cit-reconstruction/releases/download/v1.0.0/supporting-data.zip) · ZIP, 252 KB. Includes the OpenStreetMap geometry, derived walls and Blender audit.
 
 ## How the model was made
 
@@ -41,7 +46,7 @@ Codex built the scene procedurally from public records. For example, two adjacen
 
 There was no indoor scan or calibrated multi-view capture. The camera paths are synthetic.
 
-The scene contains 4,179 mesh objects and 1,813,120 polygon faces across 3,689 unique meshes. The [Blender audit](Verification.json) found no open or nonmanifold edges in the individual solids. The solids can intersect. The audit checks mesh integrity and packed resources, with no guarantee of architectural accuracy.
+The scene contains 4,179 mesh objects and 1,813,120 polygon faces across 3,689 unique meshes. The Blender audit in the [supporting data](#optional-downloads) found no open or nonmanifold edges in the individual solids. The solids can intersect. The audit checks mesh integrity and packed resources, with no guarantee of architectural accuracy.
 
 The model is an independent reconstruction. Some basement and rooftop rooms are missing. Furniture, finishes, doors and many dimensions are inferred. The room index matched 1,736 of 1,903 distinct entries in the directory snapshot. Use the model for visualization. It is unsuitable for construction or wayfinding.
 
@@ -59,11 +64,13 @@ blender -b --factory-startup --disable-autoexec "MI Garching.blend" --python-exi
 
 Append `-- --bake` to that command to rebuild [the lighting](viewer/light.js) along with the mesh. This optional step uses the macOS command-line developer tools and a ray-tracing capable Metal GPU. It traces 256 directions at each point on a 1 m grid. The browser reads the bundled result offline on any supported WebGL 2 device. A geometry-only export leaves the existing lighting in place.
 
-To rebuild the JavaScript bundle after editing [viewer/viewer.js](viewer/viewer.js), run `npm install` and `npm run build`. The app uses [Three.js](https://threejs.org/) r180 and OrbitControls under the [MIT license](viewer/three.LICENSE.txt). The separate section and room pages contain data from the original reconstruction and do not refresh with the 3D export.
+To rebuild the JavaScript bundle after editing [viewer/viewer.js](viewer/viewer.js), run `npm install` and `npm run build`. The app uses [Three.js](https://threejs.org/) r180 and OrbitControls under the [MIT license](viewer/three.LICENSE.txt).
 
 ## Sources and credits
 
-- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [local metric geometry](plans/geometry.json) and [derived partition runs](plans/walls.json) are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [MI footprint](https://www.openstreetmap.org/way/27917482) and indoor mapping supplied 1,751 space outlines. The local geometry extract omits directory enrichment and contact fields.
+See [LICENSE](LICENSE) for terms and third-party notices.
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [local metric geometry and derived partition runs](#optional-downloads) are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [MI footprint](https://www.openstreetmap.org/way/27917482) and indoor mapping supplied 1,751 space outlines. The local geometry extract omits directory enrichment and contact fields.
 - Geobasisdaten © [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/), Daten verändert, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The project cropped, aligned and resampled roof, terrain, airborne laser and aerial data.
 - [NavigaTUM](https://nav.tum.de/building/mi), [TUMonline](https://github.com/TUM-Dev/NavigaTUM/blob/2950e691f9520b71cece71db04e2cfda82f9ed8d/data/external/results/rooms_tumonline.csv) and [TUM RoomFinder](https://github.com/TUM-Dev/NavigaTUM/tree/2950e691f9520b71cece71db04e2cfda82f9ed8d/data/sources/img-sources/maps/mi/plain-without-shadow) provided room references and plans. Twenty additional spaces in wing 08 were traced from plan sheets. [TUM CIT](https://www.cit.tum.de/cit/school/standorte/parabelrutsche/) provided nominal slide dimensions.
 - [Anian Felix Schön’s 2015 TUM thesis](https://publications.cms.bgu.tum.de/theses/Schoen_2015.pdf#page=42) and [Wilhelm & Lehmann](https://www.wilhelm-gastronomie.de/Uni-Gastronomie/) provided photographic references.

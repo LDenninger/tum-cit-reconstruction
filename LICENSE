@@ -1,0 +1,31 @@
+TUM CIT Building reconstruction
+
+This release grants no additional license for the original model, viewer
+code, tools or renders. Third-party materials retain their own terms.
+
+OpenStreetMap
+Map data © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+The local geometry and derived wall data are available under the Open
+Database License 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/LDenninger/tum-cit-reconstruction/releases/download/v1.0.0/supporting-data.zip
+
+Bavarian survey data
+Geobasisdaten © Bayerische Vermessungsverwaltung, Daten verändert.
+https://geodaten.bayern.de/opengeodata/
+The project cropped, aligned and resampled roof, terrain, airborne laser
+and aerial data. Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Environment lighting
+Kloofendal 48d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest,
+Poly Haven. CC0 1.0.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Third-party software
+Three.js and OrbitControls are distributed under the MIT license.
+See viewer/three.LICENSE.txt for the copyright notice and full terms.
+
+See README.md for further source credits and links.
