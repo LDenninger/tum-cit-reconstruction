@@ -9,6 +9,8 @@
 }
 body {
   margin: 0;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
   color: #f6fafc;
   font:
     14px -apple-system,
@@ -19,8 +21,11 @@ body {
 }
 main {
   position: relative;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
   isolation: isolate;
   background: radial-gradient(ellipse at 50% 46%, #254060 0%, #101e31 42%, #060b14 83%);
 }
@@ -75,6 +80,7 @@ h1 {
 }
 a,
 button {
+  touch-action: manipulation;
   color: inherit;
   cursor: pointer;
   font: inherit;
@@ -126,7 +132,7 @@ dialog {
   display: flex;
   gap: 9px;
   flex-direction: column;
-  right: var(--gutter);
+  right: max(var(--gutter), env(safe-area-inset-right));
   top: 49%;
   transform: translateY(-50%);
 }
@@ -148,8 +154,9 @@ dialog {
   transform: translateY(-50%);
 }
 #levels:not([hidden]) {
+  --columns: 2;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 7px;
   width: min(276px, 94vw);
   max-height: 92dvh;
@@ -268,6 +275,9 @@ dialog {
 .shots button[aria-pressed='true'] span {
   color: var(--cyan);
 }
+.shots .short-label {
+  display: none;
+}
 #status {
   top: 48%;
   left: 50%;
@@ -279,6 +289,8 @@ dialog {
   border-radius: 22px;
   padding: 28px;
   max-width: min(93vw, 540px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  overscroll-behavior: contain;
   color: #e1ebf6;
   line-height: 1.65;
 }
@@ -296,7 +308,8 @@ form {
 }
 form button {
   font-size: 28px;
-  width: 32px;
+  width: 44px;
+  height: 44px;
 }
 @media (hover: hover) {
   .round:hover {
@@ -312,14 +325,33 @@ form button {
     transform: scale(1.09);
   }
 }
-@media (max-width: 740px) {
-  .rail .round {
-    width: 39px;
-    height: 39px;
+@media (max-width: 740px), (max-height: 500px), (pointer: coarse) and (orientation: portrait) {
+  #levels:not([hidden]) {
+    --columns: 3;
+    width: min(362px, 100vw - 24px);
+    gap: 6px;
+    padding: 8px;
+  }
+  #levels button {
+    height: clamp(68px, 20vw, 84px);
+    font-size: clamp(11px, 3vw, 12px);
+  }
+  #levels span {
+    margin-bottom: 6px;
+  }
+  dialog {
+    padding: 16px 20px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 740px), (pointer: coarse) and (orientation: portrait) {
+  .shots, .rail {
+    --bottom: max(16px, env(safe-area-inset-bottom));
+    --card-height: clamp(55px, 16vw, 72px);
   }
   .rail {
     flex-direction: row;
-    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 85px);
+    bottom: calc(var(--bottom) + var(--card-height) + 14px);
     top: auto;
     transform: translateX(50%);
     right: 50%;
@@ -329,29 +361,38 @@ form button {
     right: 50%;
     top: auto;
     transform: translateX(50%);
-    bottom: 49px;
+    bottom: 54px;
   }
   .shots {
-    width: 95%;
-    gap: 6px;
-    bottom: max(22px, env(safe-area-inset-bottom));
+    width: min(600px, 100vw - 16px);
+    gap: clamp(4px, 1.3vw, 8px);
+    bottom: var(--bottom);
   }
   .shots button {
-    width: 20%;
-    height: 65px;
-    border-radius: 11px;
+    flex: 1;
+    min-width: 0;
+    height: var(--card-height);
+    border-radius: 10px;
   }
   .shots span {
-    font-size: clamp(9px, 2.65vw, 12px);
+    font-size: clamp(10px, 3vw, 13px);
     margin-bottom: 8px;
     white-space: nowrap;
   }
 }
-@media (max-height: 500px) {
+@media (max-width: 440px) {
+  .shots .short-label {
+    display: block;
+  }
+  .shots .long-label {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape), (max-width: 740px) and (orientation: landscape) {
   .rail {
     z-index: 3;
-    top: 48%;
-    right: 14px;
+    top: 50%;
+    right: max(var(--gutter), env(safe-area-inset-right));
     bottom: auto;
     transform: translateY(-50%);
     flex-direction: column;
@@ -359,21 +400,26 @@ form button {
   #levels,
   #floor-name {
     top: 50%;
-    right: 50px;
+    right: 54px;
     transform: translateY(-50%);
     bottom: auto;
   }
   #levels:not([hidden]) {
-    width: min(276px, 100vw - 76px);
+    width: min(362px, 100vw - 92px - env(safe-area-inset-right));
+    max-height: max(100px, 100dvh - 152px);
+  }
+  #levels button {
+    height: clamp(62px, 50dvh - 89px, 84px);
   }
   .shots {
-    bottom: 12px;
-    width: auto;
-    gap: 7px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: min(532px, 100vw - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    gap: 6px;
   }
   .shots button {
     height: 47px;
-    width: clamp(63px, 13vw, 100px);
+    flex: 1;
+    min-width: 0;
     border-radius: 10px;
   }
   .shots span {

@@ -51,8 +51,9 @@ export function floorPicker(button, menu, label, reduced, onSelect) {
   }
   document.addEventListener('pointerdown', dismiss);
   document.addEventListener('focusin', dismiss);
-  const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
   menu.onkeydown = (event) => {
+    const columns = Number(getComputedStyle(menu).getPropertyValue('--columns'));
+    const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
     if (event.key === 'Escape') {
       close();
       button.focus();

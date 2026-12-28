@@ -121,13 +121,9 @@ function grid() {
 
 async function start() {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(
-    Math.min(
-      2,
-      Math.max(1.25, window.devicePixelRatio),
-      Math.sqrt(4000000 / (innerWidth * innerHeight)),
-    ),
-  );
+  // Keep the multisampled scene and postprocessing buffers within a
+  // smaller pixel budget on high-density phones and tablets.
+  const pixelBudget = matchMedia('(pointer: coarse)').matches ? 1400000 : 4000000;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -199,8 +195,15 @@ async function start() {
     rotate.setAttribute('aria-pressed', value);
   }
   function resize() {
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight;
+    const density = Math.min(2, Math.max(1.25, window.devicePixelRatio));
+    renderer.setDrawingBufferSize(
+      width,
+      height,
+      Math.min(density, Math.sqrt(pixelBudget / (width * height))),
+    );
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
     dirty = true;
   }
@@ -215,9 +218,12 @@ async function start() {
     let shift = 0;
     if (!i) {
       const offset = pos.sub(target);
-      shift = a < 0.9 ? 0.06 : 0.1;
+      // A steeper view gives the courtyard and wings more room on a portrait screen.
+      const portrait = 1 - T.MathUtils.smoothstep(a, 0.55, 1);
+      offset.z *= 1 + 0.7 * portrait;
+      shift = canvas.clientHeight <= 500 && a > 1 ? 0.06 : 0.1 - 0.03 * portrait;
       // Frame the diagonal of the 250 × 180 m site throughout the orbit.
-      const span = Math.max(348 / a, 307);
+      const span = Math.max((348 - 16 * portrait) / a, 307);
       offset.setLength(span / (2 * Math.tan((lens * Math.PI) / 360)));
       pos.add(target);
     } else {
@@ -448,11 +454,35 @@ async function start() {
       else go(i);
     };
   });
-  window.addEventListener('resize', () => {
-    const i = flight?.i ?? current;
+  // Mobile browser chrome changes the canvas height during a session.
+  // Keep the user's orbit, zoom and pan through these changes and rotation.
+  function reframe() {
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    const previous = pose(current);
     resize();
-    go(i, false);
-  });
+    if (flight) return go(flight.i, false);
+    const next = pose(current);
+    if (!current) {
+      const before = previous.pos.sub(previous.target);
+      const after = next.pos.sub(next.target);
+      const offset = camera.position.clone().sub(orbit.target);
+      if (manual) {
+        offset.multiplyScalar(after.length() / before.length());
+      } else {
+        // Preserve azimuth while adapting the elevation to the screen.
+        const azimuth = Math.atan2(offset.y, offset.x);
+        const radius = Math.hypot(after.x, after.y);
+        offset.set(radius * Math.cos(azimuth), radius * Math.sin(azimuth), after.z);
+      }
+      next.target.copy(orbit.target);
+      next.pos.copy(orbit.target).add(offset);
+    } else if (manual) {
+      next.target.copy(orbit.target);
+      next.pos.copy(camera.position);
+    }
+    applyPose(next);
+  }
+  window.addEventListener('resize', reframe);
   reduced.onchange = () => {
     if (reduced.matches) setPlaying(false);
     stack.select(stack.target, true);
