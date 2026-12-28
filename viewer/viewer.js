@@ -1,3 +1,4 @@
+import { lighting, inflate, contactPass } from './lighting.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -36,12 +37,9 @@ const views = [
   [[75.37, -6.55, 1.75], [95.1, 1.88, -0.65], 65],
 ];
 
-async function unpack() {
-  const raw = atob(window.buildingData);
+async function unpack(lights) {
+  const buffer = await inflate(window.buildingData);
   delete window.buildingData;
-  const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buffer = await new Response(stream).arrayBuffer();
   const data = new DataView(buffer);
   const model = new T.Group();
   for (let offset = 0; offset < buffer.byteLength;) {
@@ -53,7 +51,10 @@ async function unpack() {
     );
     const flags = data.getUint8(offset + 11),
       glass = !!(flags & 1);
-    offset += 12;
+    const roughness = data.getUint8(offset + 12) / 255;
+    const metalness = data.getUint8(offset + 13) / 255;
+    const emission = data.getUint8(offset + 14) / 32;
+    offset += 16;
     const points = new Float32Array(count * 3);
     const delta = new Int16Array(buffer, offset, count * 3);
     for (let axis = 0; axis < 3; axis++) {
@@ -73,17 +74,16 @@ async function unpack() {
     const geo = new T.BufferGeometry();
     geo.setIndex(new T.BufferAttribute(ids, 1));
     geo.setAttribute('position', new T.BufferAttribute(points, 3));
-    const mat = new T.MeshPhongMaterial({
-      color: glass ? 0x6cbfe3 : color,
-      flatShading: true,
-      shininess: glass ? 60 : 8,
-      specular: glass ? 0xaac0d0 : 0x101010,
-      transparent: glass,
-      opacity: glass ? 0.49 : 1,
-      depthWrite: !glass,
-    });
+    if (flags & 8) {
+      const uv = new Float32Array(count * 2);
+      for (let j = 0; j < count; j += 4) uv.set([0, 0, 1, 0, 1, 1, 0, 1], j * 2);
+      geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    }
+    // Three.js uses vertex normals for shadow offsets even on flat-shaded solids.
+    geo.computeVertexNormals();
+    const mat = lights.material(color, flags, roughness, metalness, emission);
     const mesh = new T.Mesh(geo, mat);
-    mesh.userData.detail = !!(flags & 2);
+    mesh.userData.flags = flags;
     mesh.castShadow = !glass;
     mesh.receiveShadow = true;
     model.add(mesh);
@@ -121,7 +121,13 @@ function grid() {
 
 async function start() {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
+  renderer.setPixelRatio(
+    Math.min(
+      2,
+      Math.max(1.25, window.devicePixelRatio),
+      Math.sqrt(4000000 / (innerWidth * innerHeight)),
+    ),
+  );
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -138,8 +144,7 @@ async function start() {
   orbit.rotateSpeed = 0.56;
   orbit.zoomSpeed = 0.8;
   const plane = new T.Plane(new T.Vector3(0, 0, -1), 30);
-  const sun = new T.DirectionalLight(0xfff3e5, 2.7);
-  sun.position.set(65, 118, 180);
+  const sun = new T.DirectionalLight(0xfff0d7, 3.8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
@@ -151,9 +156,9 @@ async function start() {
     far: 420,
   });
   sun.shadow.bias = -0.0002;
-  sun.shadow.normalBias = 0.035;
-  const sky = new T.HemisphereLight(0xd0e6ff, 0xa5bedf, 1.72);
-  sky.position.set(0, 0, 1);
+  sun.shadow.normalBias = 0.004;
+  const lamp = new T.PointLight(0xffe5bc, 0, 34, 2);
+  const fill = new T.PointLight(0xfff4dd, 0, 34, 2);
   const rim = new T.DirectionalLight(0x71dcff, 1.55);
   rim.position.set(-80, -150, 50);
   const floorGrid = grid();
@@ -162,9 +167,12 @@ async function start() {
   ground.receiveShadow = true;
   ground.position.z = -0.16;
   ground.renderOrder = 1;
-  const model = await unpack();
+  const lights = await lighting();
+  const model = await unpack(lights);
+  const renderInterior = contactPass(renderer);
+  scene.add(sun.target);
   renderer.shadowMap.needsUpdate = true;
-  scene.add(sun, sky, rim, ground, floorGrid, model);
+  scene.add(sun, lamp, fill, rim, ground, floorGrid, model);
 
   const still = $('#transition'),
     ctx = still.getContext('2d');
@@ -176,7 +184,8 @@ async function start() {
     spinning = false,
     dirty = true;
   let lastFrame = performance.now(),
-    detail = false;
+    detail = false,
+    nearRoof = false;
   const clockAxis = new T.Vector3(0, 0, 1);
 
   function spin(value) {
@@ -237,8 +246,28 @@ async function start() {
       renderer.shadowMap.needsUpdate = true;
     }
     ground.visible = floorGrid.visible = !i && cut !== 5;
-    sky.intensity = i ? 2.45 : 1.72;
-    rim.intensity = i ? 0.36 : 1.55;
+    lights.setView(i, cut);
+    rim.intensity = i ? 0.06 : 1.22;
+    sun.intensity = i === 4 ? 0 : i ? 4.15 : 3.1;
+    // Concentrate the shadow map around the active interior, in world metres.
+    const span = i ? 40 : 138;
+    sun.target.position.fromArray(i ? views[i][1] : [0, 0, 0]);
+    sun.position.copy(sun.target.position).add(new T.Vector3(95, -14, 220));
+    Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = i ? -0.000055 : -0.00017;
+    renderer.shadowMap.needsUpdate = true;
+    const fixtures = [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [20, -7, 11, 45, 50, -6, 9, 38],
+      [3, -7, 11, 50, -19, -7, 10, 35],
+      [-78, -24, 6.1, 14, -83, -17, 6.2, 12],
+      [81, -2, 6.4, 115, 89, -1, 4, 77],
+    ][i];
+    lamp.position.fromArray(fixtures);
+    lamp.intensity = fixtures[3];
+    fill.position.fromArray(fixtures, 4);
+    fill.intensity = fixtures[7];
     current = i;
     floor = cut;
   }
@@ -249,18 +278,34 @@ async function start() {
   }
   function draw() {
     const distance = orbit.getDistance();
-    const near = distance > 110 ? 0.8 : 0.045;
-    if (camera.near !== near) {
+    // Keep the near plane just outside the model when orbiting. Basing it on
+    // the camera position also works after panning or zooming off centre.
+    const { x, y, z } = camera.position;
+    const gap = Math.hypot(
+      Math.max(0, Math.abs(x) - 111),
+      Math.max(0, Math.abs(y + 7) - 69),
+      Math.max(0, Math.abs(z - 9) - 14),
+    );
+    const near = Math.max(0.045, gap * 0.48);
+    const far = Math.max(350, camera.position.length() + 440);
+    if (camera.near !== near || camera.far !== far) {
       camera.near = near;
+      camera.far = far;
       camera.updateProjectionMatrix();
     }
     const close = !!(current || floor || distance < 165);
-    if (close !== detail || !status.hidden) {
+    const panels = gap < (nearRoof ? 54 : 46);
+    if (close !== detail || panels !== nearRoof || !status.hidden) {
       detail = close;
-      for (const obj of model.children) if (obj.userData.detail) obj.visible = detail;
+      nearRoof = panels;
+      for (const obj of model.children) {
+        const flags = obj.userData.flags;
+        obj.visible = (!(flags & 2) || detail) && (!(flags & 4) || panels) && (!(flags & 8) || !panels);
+      }
       renderer.shadowMap.needsUpdate = true;
     }
-    renderer.render(scene, camera);
+    if (current) renderInterior(scene, camera);
+    else renderer.render(scene, camera);
     status.hidden = true;
     dirty = false;
   }

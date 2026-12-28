@@ -46,11 +46,17 @@ The model is an independent reconstruction. Some basement and rooftop rooms are 
 
 ## Viewer development
 
-The browser uses flat shading and simplified materials. It omits the site, outdoor vegetation, text and signs. The exporter quantizes coordinates in 4 mm horizontal and 1 mm vertical increments and compresses the indexed triangles. The full Blender file retains its original geometry. To regenerate the browser mesh after editing the scene, run the following from the repository root.
+The viewer combines real-time sunlight and shadows with baked indirect lighting. The exporter reads roughness, metallic and emission values from Blender. Four precomputed reflection maps cover the exterior, the Magistrale, the library and the lecture hall. The interior cameras also use screen-space contact shadows. Reflections, fixture placement and exposure are approximations.
+
+At a distance, each solar module uses a single surface with filtered seams. This keeps the thin frames and glass layers from flickering during the orbit. Zoom closer to see the individual components. The viewer omits the site, outdoor vegetation, text and signs. The Blender file retains the full scene.
+
+To regenerate [the web geometry](viewer/geometry.js) after editing the scene, run the following from the repository root. The exporter quantizes coordinates in 4 mm horizontal and 1 mm vertical increments and compresses the indexed triangles. The distant solar surfaces use the original eight-vertex laminates and rack spacing.
 
 ```sh
 blender -b --factory-startup --disable-autoexec "MI Garching.blend" --python-exit-code 1 -P tools/export.py
 ```
+
+Append `-- --bake` to that command to rebuild [the lighting](viewer/light.js) along with the mesh. This optional step uses the macOS command-line developer tools and a ray-tracing capable Metal GPU. It traces 256 directions at each point on a 1 m grid. The browser reads the bundled result offline on any supported WebGL 2 device. A geometry-only export leaves the existing lighting in place.
 
 To rebuild the JavaScript bundle after editing [viewer/viewer.js](viewer/viewer.js), run `npm install` and `npm run build`. The app uses [Three.js](https://threejs.org/) r180 and OrbitControls under the [MIT license](viewer/three.LICENSE.txt). The separate section and room pages contain data from the original reconstruction and do not refresh with the 3D export.
 
