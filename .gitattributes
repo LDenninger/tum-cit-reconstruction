@@ -1,0 +1,5 @@
+*.blend binary
+*.mp4 binary
+viewer/geometry.js binary linguist-generated=true
+viewer/app.js binary linguist-generated=true
+plans/*.json linguist-generated=true

@@ -1,0 +1,42 @@
+# TUM Garching in 3D
+
+An editable Blender reconstruction of the Mathematics and Informatics building at Boltzmannstraße 3 in Garching bei München. Explore the ten office wings, the Magistrale and its twin parabolic slides, the library and three lecture theatres.
+
+![Aerial view of the reconstructed building and grounds](viewer/cover.jpg)
+
+## Explore locally
+
+Download the repository as a ZIP and extract it, or clone it. Open **[index.html](index.html)** in a recent browser with WebGL 2. Keep the files together. The viewer runs offline without a server or build step.
+
+- Drag to orbit, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Pick a thumbnail to move to an interior camera. The reset button restores the current view.
+- Choose a level to remove the floors above it. EG is ground level and U1 is the basement. The cut heights follow the office wings, so they can bisect the library’s split levels.
+- [Room atlas](plans/Room%20atlas.html) searches by number or name. Try `01.08.040`. [Mesh sections](Sections.html) lets you measure a cut or export it as SVG.
+- [Watch the 44-second tour](tour.mp4) for a full orbit, a pass through the Magistrale at 0:12 and an exploded view at 0:29.
+
+Open **[MI Garching.blend](MI%20Garching.blend)** in Blender 5.3.1 to edit the geometry or render one of 27 cameras in Cycles. One unit equals one metre. The scene includes packed room signs, environment lighting and four source notes in Blender’s Text Editor. The embedded notes also describe files in the original working directory. This repository contains the model and viewer, with a subset of the supporting data.
+
+## How the model was made
+
+Codex generated the geometry procedurally. Indoor map polygons provided the room outlines. Public plans helped fill gaps, and Bavarian cadastral models, terrain, airborne LiDAR and orthophotos constrained the building envelope. Reference photos informed materials, fittings and proportions. The camera paths are synthetic. There was no indoor scan or calibrated multi-view capture.
+
+The scene contains 4,179 mesh objects and 1,813,120 polygon faces across 3,689 unique meshes. The [Blender audit](Verification.json) found no open or nonmanifold edges in the individual solids. The solids can intersect. The audit checks mesh integrity and packed resources, with no guarantee of architectural accuracy.
+
+The model is an independent reconstruction. Some basement and rooftop rooms are missing. Furniture, finishes, doors and many dimensions are inferred. The room index matched 1,736 of 1,903 distinct entries in the directory snapshot. Use the model for visualization. It is unsuitable for construction or wayfinding.
+
+## Viewer development
+
+The browser uses flat shading and simplified materials. It omits the site, outdoor vegetation, text and signs. The exporter quantizes coordinates in 4 mm horizontal and 1 mm vertical increments and compresses the indexed triangles. The full Blender file retains its original geometry. To regenerate the browser mesh after editing the scene, run the following from the repository root.
+
+```sh
+blender -b --factory-startup --disable-autoexec "MI Garching.blend" --python-exit-code 1 -P tools/export.py
+```
+
+To rebuild the JavaScript bundle after editing [viewer/viewer.js](viewer/viewer.js), run `npm install` and `npm run build`. The app uses [Three.js](https://threejs.org/) r180 and OrbitControls under the [MIT license](viewer/three.LICENSE.txt). The separate section and room pages contain data from the original reconstruction and do not refresh with the 3D export.
+
+## Sources and credits
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [local metric geometry](plans/geometry.json) and [derived partition runs](plans/walls.json) are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [MI footprint](https://www.openstreetmap.org/way/27917482) and indoor mapping supplied 1,751 space outlines. The local geometry extract omits directory enrichment and contact fields.
+- Geobasisdaten © [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/), Daten verändert, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The project cropped, aligned and resampled roof, terrain, airborne laser and aerial data.
+- [NavigaTUM](https://nav.tum.de/building/mi), [TUMonline](https://github.com/TUM-Dev/NavigaTUM/blob/2950e691f9520b71cece71db04e2cfda82f9ed8d/data/external/results/rooms_tumonline.csv) and [TUM RoomFinder](https://github.com/TUM-Dev/NavigaTUM/tree/2950e691f9520b71cece71db04e2cfda82f9ed8d/data/sources/img-sources/maps/mi/plain-without-shadow) provided room references and plans. Twenty additional spaces in wing 08 were traced from plan sheets. [TUM CIT](https://www.cit.tum.de/cit/school/standorte/parabelrutsche/) provided nominal slide dimensions.
+- [Anian Felix Schön’s 2015 TUM thesis](https://publications.cms.bgu.tum.de/theses/Schoen_2015.pdf#page=42) and [Wilhelm & Lehmann](https://www.wilhelm-gastronomie.de/Uni-Gastronomie/) provided photographic references.
+- [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, Poly Haven, CC0.

@@ -1,0 +1,11 @@
+{
+  "name": "tum-cit-reconstruction",
+  "private": true,
+  "scripts": {
+    "build": "esbuild viewer/viewer.js --bundle --minify --outfile=viewer/app.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.180.0"
+  }
+}
