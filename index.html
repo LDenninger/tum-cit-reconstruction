@@ -53,10 +53,9 @@
         <button
           id="layers"
           class="round"
-          title="Floor cutaway"
-          aria-label="Floor cutaway"
-          aria-expanded="false"
-          aria-controls="levels"
+          title="Animate floors"
+          aria-label="Animate floors"
+          aria-pressed="false"
         >
           <svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zm0 4 10 5 10-5M2 16l10 5 10-5" /></svg>
         </button>
@@ -66,12 +65,7 @@
             <circle cx="12" cy="12" r="3.5" />
           </svg>
         </button>
-        <aside id="levels" hidden aria-label="Visible floors">
-          <button data-z="30" aria-pressed="true">Full building</button>
-          <button data-z="12.97">Third floor</button><button data-z="9.345">Second floor</button>
-          <button data-z="5.72">First floor</button><button data-z="1.2">Ground floor</button>
-          <button data-z="-2.38">Basement</button>
-        </aside>
+        <span id="floor-name" hidden></span>
       </div>
       <nav class="shots" aria-label="Camera views">
         <button aria-pressed="true"><img src="viewer/Aerial.jpg" alt="" /><span>Overview</span></button>
@@ -91,8 +85,8 @@
       <p>
         Switch views to follow the camera through the building. Pause to hold a view or drag to take
         control. Scroll to zoom and Shift-drag to pan. On touchscreens, pinch to zoom or pan with two
-        fingers. The layers button cuts away upper floors at the wing floor heights. The library has
-        different floor heights.
+        fingers. Press Layers to lift the roof and each floor in turn. Press it again to restore the full
+        building. The cuts follow office wing floor heights, which differ from the library levels.
       </p>
       <p>
         Map data ©

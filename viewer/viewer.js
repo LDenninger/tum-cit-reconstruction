@@ -1,3 +1,4 @@
+import { sequence, floorRenderer, groupFloors } from './layers.js';
 import { sampleTour, periods } from './tours.js';
 import { lighting, inflate, contactPass } from './lighting.js';
 import * as T from 'three';
@@ -7,28 +8,14 @@ const $ = (s) => document.querySelector(s);
 const status = $('#status'),
   canvas = $('#model');
 const shots = [...document.querySelectorAll('.shots button')];
-const levels = [...document.querySelectorAll('[data-z]')];
 const info = $('#info'),
   rotate = $('#rotate'),
-  layers = $('#layers'),
-  menu = $('#levels');
+  layers = $('#layers');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 $('#about').onclick = () => info.showModal();
 info.onclick = (e) => {
   if (e.target === info) info.close();
 };
-function toggleMenu(open) {
-  menu.hidden = !open;
-  layers.setAttribute('aria-expanded', open);
-}
-layers.onclick = () => toggleMenu(menu.hidden);
-document.addEventListener('pointerdown', (e) => {
-  if (!menu.contains(e.target) && !layers.contains(e.target)) toggleMenu(false);
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') toggleMenu(false);
-});
-
 const lenses = [36, 62, 66, 66, 65];
 // The Magistrale light frustum covers both turns of the route.
 const shadowCenters = [
@@ -74,7 +61,8 @@ async function unpack(lights) {
       ids[i] = last;
     }
     const geo = new T.BufferGeometry();
-    geo.setIndex(new T.BufferAttribute(ids, 1));
+    const { ordered, starts, ends } = groupFloors(points, ids);
+    geo.setIndex(new T.BufferAttribute(ordered, 1));
     geo.setAttribute('position', new T.BufferAttribute(points, 3));
     if (flags & 8) {
       const uv = new Float32Array(count * 2);
@@ -86,6 +74,7 @@ async function unpack(lights) {
     const mat = lights.material(color, flags, roughness, metalness, emission);
     const mesh = new T.Mesh(geo, mat);
     mesh.userData.flags = flags;
+    mesh.userData.ranges = { starts, ends };
     mesh.castShadow = !glass;
     mesh.receiveShadow = true;
     model.add(mesh);
@@ -145,7 +134,7 @@ async function start() {
   orbit.dampingFactor = 0.085;
   orbit.rotateSpeed = 0.56;
   orbit.zoomSpeed = 0.8;
-  const plane = new T.Plane(new T.Vector3(0, 0, -1), 30);
+
   const sun = new T.DirectionalLight(0xfff0d7, 3.8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -172,6 +161,8 @@ async function start() {
   const lights = await lighting();
   const model = await unpack(lights);
   const renderInterior = contactPass(renderer);
+  const stack = sequence(layers, $('#floor-name'), reduced);
+  const exterior = floorRenderer(renderer, scene, camera, model, floorGrid, ground);
   scene.add(sun.target);
   renderer.shadowMap.needsUpdate = true;
   scene.add(sun, lamp, fill, rim, ground, floorGrid, model);
@@ -181,7 +172,6 @@ async function start() {
   const smooth = (x) => x * x * (3 - 2 * x);
   const lerp = T.MathUtils.lerp;
   let current = 0,
-    floor = 0,
     flight = null,
     playing = false,
     manual = false,
@@ -205,7 +195,7 @@ async function start() {
     camera.updateProjectionMatrix();
     dirty = true;
   }
-  function pose(i, cut) {
+  function pose(i) {
     const lens = lenses[i];
     const { eye, look: lookAt } = i
       ? sampleTour(i, times[i])
@@ -216,9 +206,8 @@ async function start() {
     let shift = 0;
     if (!i) {
       const offset = pos.sub(target);
-      if (cut) offset.set(-5, -70, 326);
       shift = a < 0.9 ? 0.044 : 0.018;
-      const span = Math.max(254 / (a * 0.82), (cut ? 163 : 151) / 0.71);
+      const span = Math.max(254 / (a * 0.82), 151 / 0.71);
       offset.setLength(span / (2 * Math.tan((lens * Math.PI) / 360)));
       pos.add(target);
     } else {
@@ -242,19 +231,13 @@ async function start() {
     );
     dirty = true;
   }
-  function environment(i, cut) {
-    if (cut !== floor) {
-      plane.constant = Number(levels[cut].dataset.z);
-      renderer.localClippingEnabled = !!cut;
-      for (const obj of model.children) {
-        obj.material.clippingPlanes = cut ? [plane] : [];
-        obj.material.clipShadows = true;
-        obj.material.needsUpdate = true;
-      }
-      renderer.shadowMap.needsUpdate = true;
+  function environment(i) {
+    if (i) {
+      stack.reset();
+      exterior.reset();
     }
-    ground.visible = floorGrid.visible = !i && cut !== 5;
-    lights.setView(i, cut);
+    ground.visible = floorGrid.visible = !i;
+    lights.setView(i, 0);
     rim.intensity = i ? 0.06 : 1.22;
     sun.intensity = i === 4 ? 0 : i ? 4.15 : 3.1;
     // Concentrate the shadow map around the active interior, in world metres.
@@ -277,12 +260,9 @@ async function start() {
     fill.position.fromArray(fixtures, 4);
     fill.intensity = fixtures[7];
     current = i;
-    floor = cut;
   }
-  function select(i, cut) {
+  function select(i) {
     shots.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
-    levels.forEach((b, j) => b.setAttribute('aria-pressed', j === cut));
-    layers.classList.toggle('cut', !!cut);
   }
   function draw() {
     const distance = orbit.getDistance();
@@ -301,7 +281,7 @@ async function start() {
       camera.far = far;
       camera.updateProjectionMatrix();
     }
-    const close = !!(current || floor || distance < 165);
+    const close = !!(current || stack.progress || distance < 165);
     const panels = gap < (nearRoof ? 54 : 46);
     if (close !== detail || panels !== nearRoof || !status.hidden) {
       detail = close;
@@ -313,21 +293,22 @@ async function start() {
       renderer.shadowMap.needsUpdate = true;
     }
     if (current) renderInterior(scene, camera);
-    else renderer.render(scene, camera);
+    else {
+      lights.setView(0, Math.min(1, stack.progress));
+      exterior.render(stack.progress);
+    }
     status.hidden = true;
     dirty = false;
   }
   function stopFlight() {
     flight = null;
     still.hidden = true;
-    select(current, floor);
+    select(current);
   }
-  function go(i, cut = 0, animate = true) {
+  function go(i, animate = true) {
     const followSource = !manual && !flight && current !== i;
     stopFlight();
-    toggleMenu(false);
     manual = false;
-    if (cut) setPlaying(false);
     // Flush residual orbit velocity without moving the departure camera.
     const pos = camera.position.clone(),
       target = orbit.target.clone();
@@ -336,10 +317,10 @@ async function start() {
     orbit.enableDamping = !reduced.matches;
     const from = { pos, target, fov: camera.fov, shift: camera.view?.offsetY / canvas.height || 0 };
     applyPose(from);
-    const to = pose(i, cut);
-    select(i, cut);
+    const to = pose(i);
+    select(i);
     if (!animate || reduced.matches) {
-      environment(i, cut);
+      environment(i);
       applyPose(to);
       return;
     }
@@ -356,7 +337,6 @@ async function start() {
       from,
       to,
       i,
-      cut,
       approach,
       focus,
       start: performance.now(),
@@ -367,12 +347,12 @@ async function start() {
   }
   function stepTour(i, dt) {
     if (playing) times[i] = (times[i] + dt) % periods[i];
-    return pose(i, 0);
+    return pose(i);
   }
   function advance(now, dt) {
     const f = flight,
       t = Math.min(1, Math.max(0, (now - f.start) / f.duration));
-    const { i, cut } = f;
+    const { i } = f;
     const pivot = 0.43;
     if (t < pivot) {
       const k = (t / pivot) ** 2;
@@ -393,7 +373,7 @@ async function start() {
       still.height = canvas.height;
       ctx.drawImage(canvas, 0, 0);
       still.hidden = false;
-      environment(i, cut);
+      environment(i);
       f.switched = true;
     }
     const to = i ? stepTour(i, dt) : f.to;
@@ -417,6 +397,7 @@ async function start() {
       if (flight) advance(now, dt);
       else if (playing && current) applyPose(stepTour(current, dt));
       else {
+        if (stack.tick(dt, playing)) dirty = true;
         if (playing) {
           camera.position
             .sub(orbit.target)
@@ -444,22 +425,37 @@ async function start() {
   };
   $('#reset').onclick = () => {
     times[current] = 0;
-    go(current, floor);
+    go(current);
   };
-  levels.forEach((b, j) => (b.onclick = () => go(0, j)));
-  shots.forEach((b, i) => (b.onclick = () => go(i)));
+  layers.onclick = () => {
+    if (current || flight?.i) go(0);
+    stack.toggle();
+    if (stack.active && !reduced.matches) setPlaying(true);
+    dirty = true;
+  };
+  shots.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        if (!i && !current && !flight && stack.active) {
+          if (reduced.matches) stack.reset();
+          else stack.toggle();
+          dirty = true;
+        } else go(i);
+      }),
+  );
   window.addEventListener('resize', () => {
-    const { i, cut } = flight || { i: current, cut: floor };
+    const i = flight?.i ?? current;
     resize();
-    go(i, cut, false);
+    go(i, false);
   });
   reduced.onchange = () => {
     if (reduced.matches) setPlaying(false);
-    go(current, floor, false);
+    stack.reset();
+    go(current, false);
   };
   resize();
   setPlaying(!reduced.matches);
-  go(0, 0, false);
+  go(0, false);
   requestAnimationFrame(tick);
 }
 start().catch((e) => {

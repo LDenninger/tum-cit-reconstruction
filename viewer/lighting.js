@@ -35,7 +35,7 @@ export async function lighting() {
   return {
     setView(i, cut) {
       uniforms.inside.value = i ? 1 : 0;
-      uniforms.section.value = cut ? 1 : 0;
+      uniforms.section.value = cut;
       uniforms.reflectionMap.value = probes[[0, 1, 1, 2, 3][i]];
     },
     material(color, flags, roughness, metalness, emission) {
