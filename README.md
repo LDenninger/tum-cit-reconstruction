@@ -2,22 +2,43 @@
 
 An editable Blender reconstruction of the Mathematics and Informatics building at Boltzmannstraße 3 in Garching bei München. Explore the ten office wings, the Magistrale and its twin parabolic slides, the library and three lecture theatres.
 
-![Aerial view of the reconstructed building and grounds](viewer/cover.jpg)
+![The interactive model of TUM CIT in Garching with five camera views](viewer/preview.jpg)
 
 ## Explore locally
 
 Download the repository as a ZIP and extract it, or clone it. Open **[index.html](index.html)** in a recent browser with WebGL 2. Keep the files together. The viewer runs offline without a server or build step.
 
-- Drag to orbit, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Pick a thumbnail to move to an interior camera. The reset button restores the current view.
-- Choose a level to remove the floors above it. EG is ground level and U1 is the basement. The cut heights follow the office wings, so they can bisect the library’s split levels.
-- [Room atlas](plans/Room%20atlas.html) searches by number or name. Try `01.08.040`. [Mesh sections](Sections.html) lets you measure a cut or export it as SVG.
-- [Watch the 44-second tour](tour.mp4) for a full orbit, a pass through the Magistrale at 0:12 and an exploded view at 0:29.
+- The overview slowly orbits the building. Drag to take control, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Use the play button to restart rotation.
+- Select a camera along the bottom to zoom into the Magistrale, slides, library or lecture hall. Choose **Overview** to return to the exterior.
+- Open the layers menu to cut away upper floors. EG is ground level and U1 is the basement. The cut heights follow the office wings, so they can bisect the library’s split levels.
+
+The [room atlas](plans/Room%20atlas.html), [mesh sections](Sections.html) and [44-second tour](tour.mp4) are separate files in the repository.
 
 Open **[MI Garching.blend](MI%20Garching.blend)** in Blender 5.3.1 to edit the geometry or render one of 27 cameras in Cycles. One unit equals one metre. The scene includes packed room signs, environment lighting and four source notes in Blender’s Text Editor. The embedded notes also describe files in the original working directory. This repository contains the model and viewer, with a subset of the supporting data.
 
 ## How the model was made
 
-Codex generated the geometry procedurally. Indoor map polygons provided the room outlines. Public plans helped fill gaps, and Bavarian cadastral models, terrain, airborne LiDAR and orthophotos constrained the building envelope. Reference photos informed materials, fittings and proportions. The camera paths are synthetic. There was no indoor scan or calibrated multi-view capture.
+Codex built the scene procedurally from public records. For example, two adjacent room outlines defined a shared wall. A mapped door interrupted that wall, and the generator added a frame, door leaf and handle. Where the records lacked dimensions, the generator used estimates.
+
+### Used Tools
+
+- **Codex** located sources, wrote the geometry generators and compared rendered views with reference photographs.
+- **Python, PyProj, Rasterio and laspy** brought map coordinates, elevation rasters, aerial images and LiDAR returns into a common metric coordinate system.
+- **Shapely and NumPy** turned floor polygons and door locations into partitions, openings and mesh geometry. **OpenCV** helped check the resulting walls against registered plans.
+- **Blender 5.3.1 and its Python API** assembled the editable scene, packed assets and checked the saved meshes. **Cycles** rendered the stills.
+- **A custom Metal ray tracer and FFmpeg** rendered and encoded the flythrough. **Three.js** displays a lighter mesh in the interactive viewer.
+
+### Used Data
+
+- **[OpenStreetMap](https://www.openstreetmap.org/way/27917482)** supplied the footprint, 1,751 indoor space outlines, door locations, stair paths, bridges and the paths of both slides.
+- **[NavigaTUM and TUMonline](https://nav.tum.de/building/mi)** supplied room numbers, uses, seating capacities and floor finishes. **[TUM RoomFinder plans](https://github.com/TUM-Dev/NavigaTUM/tree/2950e691f9520b71cece71db04e2cfda82f9ed8d/data/sources/img-sources/maps/mi/plain-without-shadow)** filled gaps in wing 08 and guided library layouts.
+- **[Bavarian survey data](https://geodaten.bayern.de/opengeodata/)** supplied LoD2 roof geometry, a 1 m terrain grid, 20 cm orthophotos and airborne LiDAR. These constrained ground elevations, roof heights and solar panel placement.
+- **[TUM CIT’s slide specifications](https://www.cit.tum.de/cit/school/standorte/parabelrutsche/)** supplied the tube dimensions. **[Thesis photographs](https://publications.cms.bgu.tum.de/theses/Schoen_2015.pdf#page=42)** and **[bistro photographs](https://www.wilhelm-gastronomie.de/Uni-Gastronomie/)** guided the appearance of façades, railings and furniture.
+- **[Poly Haven’s HDR sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)** provided environment lighting and reflections in Blender.
+
+### Accuracy and limitations
+
+There was no indoor scan or calibrated multi-view capture. The camera paths are synthetic.
 
 The scene contains 4,179 mesh objects and 1,813,120 polygon faces across 3,689 unique meshes. The [Blender audit](Verification.json) found no open or nonmanifold edges in the individual solids. The solids can intersect. The audit checks mesh integrity and packed resources, with no guarantee of architectural accuracy.
 

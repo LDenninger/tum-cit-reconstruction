@@ -20,8 +20,13 @@ def field(items, name, dtype, width=1):
 for obj in bpy.context.scene.objects:
     if obj.type != 'MESH' or obj.hide_render or any(c.hide_render for c in obj.users_collection):
         continue
-    if obj.users_collection[0].name.startswith(('Garden', 'Site')):
+    group = obj.users_collection[0].name
+    if group.startswith(('Garden', 'Site')):
         continue
+    # Keep small parts available for close-ups without drawing them on every orbit frame.
+    detail = (group.endswith(('Fixtures', 'Joinery', 'Cores', 'Partitions', 'Reading room',
+                              'Periodicals', 'Bepflanzung', 'Arbeitsplätze'))
+              or obj.name.startswith(('10 cm standing seams', 'Louvres')))
     ev = obj.evaluated_get(graph)
     mesh = ev.data
     world = np.asarray(ev.matrix_world)
@@ -33,12 +38,12 @@ for obj in bpy.context.scene.objects:
         if mat.name == 'Signs':
             continue
         glass = any(n.type == 'BSDF_TRANSPARENT' for n in mat.node_tree.nodes)
-        groups[glass, mat.name].append((vertices, triangles[slots == slot]))
+        groups[glass | (detail << 1), mat.name].append((vertices, triangles[slots == slot]))
 
 # Each batch uses one material, indexed positions and flat fragment normals.
 # Axis-specific fixed point spacing is 4, 4 and 1 mm respectively.
 data = bytearray()
-for (glass, name), parts in sorted(groups.items()):
+for (flags, name), parts in sorted(groups.items()):
     mat = bpy.data.materials[name]
     col = np.clip(np.round(np.array(mat.diffuse_color[:3])**(1/2.2)*255), 0, 255)
     positions, indices, offset = [], [], 0
@@ -50,7 +55,7 @@ for (glass, name), parts in sorted(groups.items()):
     pos = np.rint(np.concatenate(positions) * [250,250,1000])
     assert np.abs(pos).max() < 32768
     idx = np.concatenate(indices)
-    data.extend(struct.pack('<II4B', len(pos), len(idx), *map(int,col), glass))
+    data.extend(struct.pack('<II4B', len(pos), len(idx), *map(int,col), flags))
     # Delta coding in planar order improves compression for repetitive furniture.
     data.extend(np.diff(pos.astype('<i2').T, axis=1, prepend=np.zeros((3,1),'<i2')).astype('<i2').tobytes())
     data.extend(np.diff(idx, prepend=0).astype('<i4').tobytes())
