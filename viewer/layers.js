@@ -20,7 +20,13 @@ export function floorPicker(button, menu, label, reduced, onSelect) {
   let progress = 0;
   const options = names.map((name, i) => {
     const option = document.createElement('button');
-    option.textContent = name;
+    const preview = document.createElement('img');
+    preview.src = `viewer/floors/level${i}.jpg`;
+    preview.alt = '';
+    preview.draggable = false;
+    const caption = document.createElement('span');
+    caption.textContent = name;
+    option.append(preview, caption);
     option.onclick = () => {
       close();
       button.focus();
@@ -45,15 +51,15 @@ export function floorPicker(button, menu, label, reduced, onSelect) {
   }
   document.addEventListener('pointerdown', dismiss);
   document.addEventListener('focusin', dismiss);
+  const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
   menu.onkeydown = (event) => {
     if (event.key === 'Escape') {
       close();
       button.focus();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    } else if (steps[event.key]) {
       event.preventDefault();
       const i = options.indexOf(document.activeElement);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      options[(i + step + names.length) % names.length].focus();
+      options[(i + steps[event.key] + options.length) % options.length].focus();
     }
   };
 

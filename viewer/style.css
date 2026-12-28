@@ -161,34 +161,61 @@ dialog {
   right: 56px;
   transform: translateY(-50%);
 }
-#levels {
-  width: 166px;
-  border-radius: 17px;
-  padding: 6px;
-  background: #0c1829ed;
-  max-height: 76dvh;
+#levels:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  width: min(276px, 94vw);
+  max-height: 92dvh;
   overflow-y: auto;
+  border-radius: 21px;
+  padding: 10px;
+  background: #0a1422ed;
+  border-color: #b0ddff35;
+  box-shadow: 0 18px 48px #02091652, inset 0 1px #ffffff08;
 }
 #levels button {
-  width: 100%;
-  justify-content: space-between;
-  padding: 0 13px;
-  min-height: 42px;
-  border-radius: 11px;
-  font-size: 13px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  align-items: end;
+  height: clamp(72px, 23dvh, 94px);
+  border-radius: 12px;
+  border: 1px solid #acdaff29;
+  background: #132437;
+  color: #c7d4e4;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+#levels img {
+  position: absolute;
+  width: 135%;
+  height: 86%;
+  bottom: 19%;
+  left: -17.5%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.25s;
+}
+#levels button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--caption, #0d1b2b) 19%, transparent 41%);
+  z-index: -1;
+}
+#levels span {
+  margin-bottom: 9px;
 }
 #levels button:focus-visible {
-  outline-offset: -2px;
-}
-#levels button:hover {
-  background: #ffffff10;
+  outline-offset: -3px;
 }
 #levels button[aria-pressed='true'] {
+  --caption: #103141;
+  border-color: var(--cyan);
   color: var(--cyan);
-  background: #78d5ed1a;
-}
-#levels button[aria-pressed='true']::after {
-  content: '✓';
+  box-shadow: 0 0 12px #80f5ff14;
 }
 #levels:not([hidden]) ~ #floor-name {
   display: none;
@@ -297,6 +324,7 @@ form button {
     transform: translateY(-5px);
     border-color: #fff;
   }
+  #levels button:hover img,
   .shots button:hover img {
     transform: scale(1.09);
   }
@@ -370,6 +398,9 @@ form button {
     right: 50px;
     transform: translateY(-50%);
     bottom: auto;
+  }
+  #levels:not([hidden]) {
+    width: min(276px, 100vw - 76px);
   }
   .shots {
     bottom: 12px;
