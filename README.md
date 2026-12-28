@@ -8,8 +8,9 @@ An editable Blender reconstruction of the Mathematics and Informatics building a
 
 Download the repository as a ZIP and extract it, or clone it. Open **[index.html](index.html)** in a recent browser with WebGL 2. Keep the files together. The viewer runs offline without a server or build step.
 
-- The overview slowly orbits the building. Drag to take control, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Use the play button to restart rotation.
-- Select a camera along the bottom to zoom into the Magistrale, slides, library or lecture hall. Choose **Overview** to return to the exterior.
+- The overview slowly orbits the building. The **Magistrale** camera follows a 64-second figure eight beneath the bridges and past the slides. The other interior cameras follow shorter loops.
+- Switch views along the bottom to keep playing or stay paused. Each interior camera remembers its position on the route. Reset returns to its starting point. With reduced motion enabled, playback starts paused.
+- Drag to take control, scroll or pinch to zoom, and Shift-drag or use two fingers to pan. Press Play to resume the camera path.
 - Open the layers menu to cut away upper floors. EG is ground level and U1 is the basement. The cut heights follow the office wings, so they can bisect the library’s split levels.
 
 The [room atlas](plans/Room%20atlas.html), [mesh sections](Sections.html) and [44-second tour](tour.mp4) are separate files in the repository.

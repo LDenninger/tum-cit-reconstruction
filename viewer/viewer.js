@@ -1,3 +1,4 @@
+import { sampleTour, periods } from './tours.js';
 import { lighting, inflate, contactPass } from './lighting.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -28,13 +29,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') toggleMenu(false);
 });
 
-// Coordinates are Blender metres, including Z up. Interior poses follow the film.
-const views = [
-  [[144, 255, 190], [0, -6, 6], 36],
-  [[37, -10.3, 5.55], [7, -6.16, 5.64], 62],
-  [[-17.08, -9.21, 13.75], [4.11, -7.35, 1.35], 66],
-  [[-74.24, -30.2, 4.33], [-81.34, -19.67, 4.28], 66],
-  [[75.37, -6.55, 1.75], [95.1, 1.88, -0.65], 65],
+const lenses = [36, 62, 66, 66, 65];
+// The Magistrale light frustum covers both turns of the route.
+const shadowCenters = [
+  [0, 0, 0],
+  [3, -9, 4],
+  [4, -7, 3],
+  [-81, -20, 4],
+  [90, 1, 1],
 ];
 
 async function unpack(lights) {
@@ -181,16 +183,19 @@ async function start() {
   let current = 0,
     floor = 0,
     flight = null,
-    spinning = false,
+    playing = false,
+    manual = false,
     dirty = true;
   let lastFrame = performance.now(),
     detail = false,
     nearRoof = false;
   const clockAxis = new T.Vector3(0, 0, 1);
 
-  function spin(value) {
-    spinning = value;
-    rotate.title = value ? 'Pause orbit' : 'Start orbit';
+  // Each camera retains its own progress while a different view is active.
+  const times = periods.map(() => 0);
+  function setPlaying(value) {
+    playing = value;
+    rotate.title = value ? 'Pause camera' : 'Play camera';
     rotate.setAttribute('aria-label', rotate.title);
     rotate.setAttribute('aria-pressed', value);
   }
@@ -201,7 +206,10 @@ async function start() {
     dirty = true;
   }
   function pose(i, cut) {
-    const [eye, lookAt, lens] = views[i];
+    const lens = lenses[i];
+    const { eye, look: lookAt } = i
+      ? sampleTour(i, times[i])
+      : { eye: [144, 255, 190], look: [0, -6, 6] };
     const target = new T.Vector3(...lookAt);
     const pos = new T.Vector3(...eye);
     const a = camera.aspect;
@@ -250,8 +258,8 @@ async function start() {
     rim.intensity = i ? 0.06 : 1.22;
     sun.intensity = i === 4 ? 0 : i ? 4.15 : 3.1;
     // Concentrate the shadow map around the active interior, in world metres.
-    const span = i ? 40 : 138;
-    sun.target.position.fromArray(i ? views[i][1] : [0, 0, 0]);
+    const span = i === 1 ? 80 : i ? 40 : 138;
+    sun.target.position.fromArray(shadowCenters[i]);
     sun.position.copy(sun.target.position).add(new T.Vector3(95, -14, 220));
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
     sun.shadow.camera.updateProjectionMatrix();
@@ -315,9 +323,11 @@ async function start() {
     select(current, floor);
   }
   function go(i, cut = 0, animate = true) {
+    const followSource = !manual && !flight && current !== i;
     stopFlight();
     toggleMenu(false);
-    spin(false);
+    manual = false;
+    if (cut) setPlaying(false);
     // Flush residual orbit velocity without moving the departure camera.
     const pos = camera.position.clone(),
       target = orbit.target.clone();
@@ -331,7 +341,6 @@ async function start() {
     if (!animate || reduced.matches) {
       environment(i, cut);
       applyPose(to);
-      spin(!i && !cut && !reduced.matches);
       return;
     }
     // Approach the selected part from outside. Blend across the enclosing
@@ -352,19 +361,27 @@ async function start() {
       focus,
       start: performance.now(),
       duration: !current && i ? 1550 : 1040,
+      followSource,
       switched: false,
     };
   }
-  function advance(now) {
+  function stepTour(i, dt) {
+    if (playing) times[i] = (times[i] + dt) % periods[i];
+    return pose(i, 0);
+  }
+  function advance(now, dt) {
     const f = flight,
       t = Math.min(1, Math.max(0, (now - f.start) / f.duration));
-    const { from, to, i, cut } = f;
+    const { i, cut } = f;
     const pivot = 0.43;
     if (t < pivot) {
       const k = (t / pivot) ** 2;
+      const from = current && playing && f.followSource ? stepTour(current, dt) : f.from;
+      const approach = current ? from.pos : f.approach;
+      const focus = current ? from.target : f.focus;
       applyPose({
-        pos: from.pos.clone().lerp(f.approach, k),
-        target: from.target.clone().lerp(f.focus, k),
+        pos: from.pos.clone().lerp(approach, k),
+        target: from.target.clone().lerp(focus, k),
         fov: from.fov * (1 - (i ? 0.15 : -0.08) * k),
         shift: from.shift * (1 - k),
       });
@@ -379,6 +396,7 @@ async function start() {
       environment(i, cut);
       f.switched = true;
     }
+    const to = i ? stepTour(i, dt) : f.to;
     const progress = (t - pivot) / (1 - pivot);
     const ease = 1 - (1 - progress) ** 3;
     const blend = smooth(Math.min(1, progress * 2.15));
@@ -389,7 +407,6 @@ async function start() {
     applyPose({ ...to, pos, fov: lerp(to.fov + (i ? 20 : -5), to.fov, ease) });
     if (t === 1) {
       stopFlight();
-      spin(!i && !cut && !reduced.matches);
     }
   }
 
@@ -397,9 +414,10 @@ async function start() {
     const dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
     lastFrame = now;
     if (!info.open) {
-      if (flight) advance(now);
+      if (flight) advance(now, dt);
+      else if (playing && current) applyPose(stepTour(current, dt));
       else {
-        if (spinning) {
+        if (playing) {
           camera.position
             .sub(orbit.target)
             .applyAxisAngle(clockAxis, -dt * 0.052)
@@ -417,21 +435,30 @@ async function start() {
   });
   orbit.addEventListener('start', () => {
     stopFlight();
-    spin(false);
+    manual = true;
+    setPlaying(false);
   });
   rotate.onclick = () => {
-    stopFlight();
-    spin(!spinning);
+    setPlaying(!playing);
+    if (playing && current && manual) go(current);
   };
-  $('#reset').onclick = () => go(current, floor);
+  $('#reset').onclick = () => {
+    times[current] = 0;
+    go(current, floor);
+  };
   levels.forEach((b, j) => (b.onclick = () => go(0, j)));
   shots.forEach((b, i) => (b.onclick = () => go(i)));
   window.addEventListener('resize', () => {
+    const { i, cut } = flight || { i: current, cut: floor };
     resize();
-    go(current, floor, false);
+    go(i, cut, false);
   });
-  reduced.onchange = () => go(current, floor, false);
+  reduced.onchange = () => {
+    if (reduced.matches) setPlaying(false);
+    go(current, floor, false);
+  };
   resize();
+  setPlaying(!reduced.matches);
   go(0, 0, false);
   requestAnimationFrame(tick);
 }
