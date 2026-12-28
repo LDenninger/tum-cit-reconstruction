@@ -8,13 +8,15 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 
 root = Path(__file__).resolve().parents[1]
 groups = defaultdict(list)
 graph = bpy.context.evaluated_depsgraph_get()
-GLASS, DETAIL, PANEL, DISTANT, WOOD, STONE, SLIDE = 1, 2, 4, 8, 16, 32, 64
+GLASS, DETAIL, PANEL, DISTANT, WOOD, STONE, SLIDE, SITE = 1, 2, 4, 8, 16, 32, 64, 128
+trees = defaultdict(list)
 
 
 def field(items, name, dtype, width=1):
@@ -41,11 +43,46 @@ def panel_proxy(vertices, faces):
     return quads, triangles.reshape(-1,3)
 
 
+def tree_proxy(mesh):
+    # Keep the trunk and main branches. Fit small faceted crowns to the
+    # original leaf clusters instead of rendering every twig and leaf.
+    vertices = field(mesh.vertices, 'co', np.float32, 3)
+    faces = field(mesh.loop_triangles, 'vertices', np.int32, 3)
+    slots = field(mesh.loop_triangles, 'material_index', np.int32)
+    bark = mesh.materials.find('Bark')
+    groups[SITE, 'Bark', mesh.name].append((vertices, faces[slots == bark]))
+    foliage = [i for i, mat in enumerate(mesh.materials) if mat.name.startswith('Foliage ')]
+    leaves = vertices[np.unique(faces[np.isin(slots, foliage)])]
+    # Each shoot in this scene carries 180 four-vertex leaves. Split each
+    # into two clumps, sampling their silhouette in 12 directions.
+    cloud = leaves.reshape(-1, 90 * 4, 3)
+    ico = bmesh.new()
+    bmesh.ops.create_icosphere(ico, subdivisions=1, radius=1)
+    ico.verts.index_update()
+    directions = np.array([v.co[:] for v in ico.verts])
+    triangles = np.array([[v.index for v in f.verts] for f in ico.faces])
+    ico.free()
+    tips = (cloud @ directions.T).argmax(axis=1)
+    crowns = cloud[np.arange(len(cloud))[:, None], tips]
+    # Pull the tips toward a sphere to avoid collapsed or inverted facets.
+    centre = cloud.mean(axis=1, keepdims=True)
+    radius = np.linalg.norm(cloud - centre, axis=2).mean(axis=1)[:, None, None]
+    crowns = .55 * crowns + .45 * (centre + radius * directions)
+    for shade, name in enumerate(('Foliage 3', 'Foliage 1', 'Foliage 5')):
+        part = crowns[shade::3]
+        indices = triangles + len(directions) * np.arange(len(part))[:, None, None]
+        groups[SITE, name, mesh.name].append((part.reshape(-1, 3), indices.reshape(-1, 3)))
+
+
 for obj in bpy.context.scene.objects:
     if obj.type != 'MESH' or obj.hide_render or any(c.hide_render for c in obj.users_collection):
         continue
     group = obj.users_collection[0].name
-    if group.startswith(('Garden', 'Site')):
+    site = group.startswith(('Garden', 'Site'))
+    if site and group.endswith('Canopy'):
+        if obj.data.name not in trees:
+            tree_proxy(obj.data)
+        trees[obj.data.name].append(np.asarray(obj.matrix_world))
         continue
     detail = (group.endswith(('Fixtures', 'Joinery', 'Cores', 'Partitions', 'Reading room',
                               'Periodicals', 'Bepflanzung', 'Arbeitsplätze'))
@@ -61,7 +98,7 @@ for obj in bpy.context.scene.objects:
         mat = mesh.materials[slot]
         if mat.name == 'Signs':
             continue
-        flags = DETAIL if detail else 0
+        flags = SITE if site else DETAIL if detail else 0
         if any(n.type == 'BSDF_TRANSPARENT' for n in mat.node_tree.nodes):
             flags |= GLASS
         if mat.name in ('Beech', 'Oak', 'Maple', 'H • Ahorn', 'H • Buche'):
@@ -74,8 +111,8 @@ for obj in bpy.context.scene.objects:
         if array:
             flags |= PANEL
             if mat.name.startswith('PV • Si '):
-                groups[DISTANT, 'PV • Si 2'].append(panel_proxy(vertices, faces))
-        groups[flags, mat.name].append((vertices, faces))
+                groups[DISTANT, 'PV • Si 2', ''].append(panel_proxy(vertices, faces))
+        groups[flags, mat.name, ''].append((vertices, faces))
 
 
 def packed(data):
@@ -86,7 +123,7 @@ def packed(data):
 data = bytearray()
 bake = '--bake' in sys.argv
 xyz, indices, pigments, start = [], [], [], 0
-for (flags, name), parts in sorted(groups.items()):
+for (flags, name, tree), parts in sorted(groups.items()):
     mat = bpy.data.materials[name]
     color = np.array(mat.diffuse_color[:3])
     col = np.clip(np.round(color**(1/2.2)*255), 0, 255)
@@ -100,15 +137,20 @@ for (flags, name), parts in sorted(groups.items()):
         offset += len(ids)
     pos = np.concatenate(positions)
     idx = np.concatenate(offsets)
+    instances = trees.get(tree, [])
     if bake and not flags & (GLASS | DISTANT):
-        xyz.append(pos)
-        indices.append(idx + start)
-        pigments.append(np.tile([*color, emission], (len(idx)//3, 1)))
-        start += len(pos)
+        for matrix in instances or [np.eye(4)]:
+            xyz.append(pos @ matrix[:3,:3].T + matrix[:3,3])
+            indices.append(idx + start)
+            pigments.append(np.tile([*color, emission], (len(idx)//3, 1)))
+            start += len(pos)
     pos = np.rint(pos * [250,250,1000])
     assert np.abs(pos).max() < 32768
     data.extend(struct.pack('<II8B', len(pos), len(idx), *map(int,col), flags,
-                            round(mat.roughness*255), round(mat.metallic*255), min(255,round(emission*32)),0))
+                            round(mat.roughness*255), round(mat.metallic*255), min(255,round(emission*32)),len(instances)))
+    # The final header byte counts optional column-major instance transforms.
+    for matrix in instances:
+        data.extend(matrix.T.astype('<f4').tobytes())
     data.extend(np.diff(pos.astype('<i2').T, axis=1, prepend=np.zeros((3,1),'<i2')).astype('<i2').tobytes())
     data.extend(np.diff(idx, prepend=0).astype('<i4').tobytes())
     if flags & DISTANT:
@@ -117,6 +159,7 @@ for (flags, name), parts in sorted(groups.items()):
 encoded = packed(data)
 (root/'viewer/geometry.js').write_text('window.buildingData="' + encoded + '";\n')
 print(f'{len(groups)} batches, {len(data):,} bytes decoded, {len(encoded):,} encoded')
+print(f'{sum(map(len, trees.values()))} trees sharing {len(trees)} meshes')
 
 if bake:
     with tempfile.TemporaryDirectory() as work:

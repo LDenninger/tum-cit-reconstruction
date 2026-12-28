@@ -54,13 +54,18 @@ export async function lighting() {
         depthWrite: !glass,
       });
       const grain = flags & 16 ? 1 : flags & 32 ? 2 : solar ? 3 : 0;
+      if (flags & 128) mat.defines.OUTDOORS = 1;
       mat.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms, { surface: { value: grain } });
         shader.vertexShader =
           'varying vec3 worldPoint;\nvarying vec2 tile;\n' +
           shader.vertexShader.replace(
             '#include <begin_vertex>',
-            '#include <begin_vertex>\nworldPoint=position; tile=uv;',
+            `#include <begin_vertex>
+            worldPoint=position; tile=uv;
+            #ifdef USE_INSTANCING
+              worldPoint=(instanceMatrix * vec4(position,1.)).xyz;
+            #endif`,
           );
         shader.fragmentShader =
           helpers +
@@ -123,7 +128,15 @@ const bounce = `
   float up=clamp(wn.z*.5+.5,0.,1.);
   vec3 ambient=vec3(.095,.091,.088)+up*.12+baked*(.64+.41*up);
   ambient*=1.-.14*inside;
-  ambient+=.33*section;
+  #ifdef OUTDOORS
+    // Beyond the light grid, blend to open sky instead of stretching
+    // the last row of shadows across the lawns and forecourt.
+    vec2 edge=min(sampleAt.xy,1.-sampleAt.xy)*vec2(224.,144.);
+    vec3 sky=vec3(.19,.22,.25)+up*vec3(.38,.41,.42);
+    ambient=mix(sky,ambient*.78,smoothstep(0.,6.,min(edge.x,edge.y)));
+  #else
+    ambient+=.33*section;
+  #endif
   reflectedLight.indirectDiffuse=material.diffuseColor*ambient;
 
   vec3 r=reflect(normalize(worldPoint-cameraPosition),wn);

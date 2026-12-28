@@ -31,6 +31,7 @@ async function unpack(lights) {
   delete window.buildingData;
   const data = new DataView(buffer);
   const model = new T.Group();
+  const site = new T.Group();
   for (let offset = 0; offset < buffer.byteLength;) {
     const count = data.getUint32(offset, true),
       size = data.getUint32(offset + 4, true);
@@ -43,7 +44,10 @@ async function unpack(lights) {
     const roughness = data.getUint8(offset + 12) / 255;
     const metalness = data.getUint8(offset + 13) / 255;
     const emission = data.getUint8(offset + 14) / 32;
+    const instances = data.getUint8(offset + 15);
     offset += 16;
+    const transformOffset = offset;
+    offset += instances * 16 * 4;
     const points = new Float32Array(count * 3);
     const delta = new Int16Array(buffer, offset, count * 3);
     for (let axis = 0; axis < 3; axis++) {
@@ -61,8 +65,9 @@ async function unpack(lights) {
       ids[i] = last;
     }
     const geo = new T.BufferGeometry();
-    const { ordered, starts, ends } = groupFloors(points, ids);
-    geo.setIndex(new T.BufferAttribute(ordered, 1));
+    const outdoors = !!(flags & 128);
+    const ranges = outdoors ? null : groupFloors(points, ids);
+    geo.setIndex(new T.BufferAttribute(ranges ? ranges.ordered : ids, 1));
     geo.setAttribute('position', new T.BufferAttribute(points, 3));
     if (flags & 8) {
       const uv = new Float32Array(count * 2);
@@ -72,14 +77,18 @@ async function unpack(lights) {
     // Three.js uses vertex normals for shadow offsets even on flat-shaded solids.
     geo.computeVertexNormals();
     const mat = lights.material(color, flags, roughness, metalness, emission);
-    const mesh = new T.Mesh(geo, mat);
+    const mesh = instances ? new T.InstancedMesh(geo, mat, instances) : new T.Mesh(geo, mat);
+    // Delta-coded positions can leave the next batch only 2-byte aligned.
+    for (let i = 0; i < instances * 16; i++) {
+      mesh.instanceMatrix.array[i] = data.getFloat32(transformOffset + i * 4, true);
+    }
     mesh.userData.flags = flags;
-    mesh.userData.ranges = { starts, ends };
+    mesh.userData.ranges = ranges;
     mesh.castShadow = !glass;
     mesh.receiveShadow = true;
-    model.add(mesh);
+    (outdoors ? site : model).add(mesh);
   }
-  return model;
+  return { model, site };
 }
 
 // An anti-aliased metre grid fades away before the horizon.
@@ -153,19 +162,19 @@ async function start() {
   const rim = new T.DirectionalLight(0x71dcff, 1.55);
   rim.position.set(-80, -150, 50);
   const floorGrid = grid();
-  floorGrid.position.z = -0.25;
+  floorGrid.position.z = -5.35;
   const ground = new T.Mesh(new T.PlaneGeometry(460, 460), new T.ShadowMaterial({ opacity: 0.56 }));
   ground.receiveShadow = true;
-  ground.position.z = -0.16;
+  ground.position.z = -5.25;
   ground.renderOrder = 1;
   const lights = await lighting();
-  const model = await unpack(lights);
+  const { model, site } = await unpack(lights);
   const renderInterior = contactPass(renderer);
   const stack = floorPicker(layers, $('#levels'), $('#floor-name'), reduced, chooseFloor);
-  const exterior = floorRenderer(renderer, scene, camera, model, floorGrid, ground);
+  const exterior = floorRenderer(renderer, scene, camera, model, site, floorGrid, ground);
   scene.add(sun.target);
   renderer.shadowMap.needsUpdate = true;
-  scene.add(sun, lamp, fill, rim, ground, floorGrid, model);
+  scene.add(sun, lamp, fill, rim, ground, floorGrid, model, site);
 
   const still = $('#transition'),
     ctx = still.getContext('2d');
@@ -199,15 +208,16 @@ async function start() {
     const lens = lenses[i];
     const { eye, look: lookAt } = i
       ? sampleTour(i, times[i])
-      : { eye: [144, 255, 190], look: [0, -6, 6] };
+      : { eye: [195, 243, 194], look: [0, -5, 5] };
     const target = new T.Vector3(...lookAt);
     const pos = new T.Vector3(...eye);
     const a = camera.aspect;
     let shift = 0;
     if (!i) {
       const offset = pos.sub(target);
-      shift = a < 0.9 ? 0.044 : 0.018;
-      const span = Math.max(254 / (a * 0.82), 151 / 0.71);
+      shift = a < 0.9 ? 0.06 : 0.1;
+      // Frame the diagonal of the 250 × 180 m site throughout the orbit.
+      const span = Math.max(348 / a, 307);
       offset.setLength(span / (2 * Math.tan((lens * Math.PI) / 360)));
       pos.add(target);
     } else {
@@ -270,9 +280,9 @@ async function start() {
     // the camera position also works after panning or zooming off centre.
     const { x, y, z } = camera.position;
     const gap = Math.hypot(
-      Math.max(0, Math.abs(x) - 111),
-      Math.max(0, Math.abs(y + 7) - 69),
-      Math.max(0, Math.abs(z - 9) - 14),
+      Math.max(0, Math.abs(x) - 130),
+      Math.max(0, Math.abs(y + 5) - 94),
+      Math.max(0, Math.abs(z - 9) - 15),
     );
     const near = Math.max(0.045, gap * 0.48);
     const far = Math.max(350, camera.position.length() + 440);

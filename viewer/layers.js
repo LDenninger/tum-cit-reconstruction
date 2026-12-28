@@ -125,7 +125,7 @@ export function groupFloors(positions, indices) {
   return { ordered, ends, starts };
 }
 
-export function floorRenderer(renderer, scene, camera, model, grid, ground) {
+export function floorRenderer(renderer, scene, camera, model, site, grid, ground) {
   const ceiling = new T.Plane(new T.Vector3(0, 0, -1), heights[0]);
   const bottom = new T.Plane(new T.Vector3(0, 0, 1), 10);
   const planes = [ceiling, bottom];
@@ -177,26 +177,32 @@ export function floorRenderer(renderer, scene, camera, model, grid, ground) {
     renderer.shadowMap.needsUpdate = true;
   }
   return {
-    reset: () => base(0),
+    reset() {
+      base(0);
+      site.visible = true;
+    },
     render(progress) {
       const level = Math.ceil(progress);
       const fraction = progress - Math.floor(progress);
       base(level);
-      // Move the grid below the foundations as the ground floor comes off.
-      const drop = 4.1 * ease(clamp(progress - last + 1));
-      grid.position.z = -0.25 - drop;
-      ground.position.z = -0.16 - drop;
+      // The landscape is independent of the building's floor cuts. Only
+      // lift it with the ground floor when revealing the basement.
+      site.visible = level !== last;
       renderer.render(scene, camera);
       if (!fraction) return;
       // Resolve depth within the moving layer before blending it as one
       // surface. Fading individual walls would expose overlapping internals.
       const height = 34 * ease(fraction);
       slice(level - 1, true, height);
+      site.visible = level === last;
+      site.position.z = height;
       grid.visible = ground.visible = false;
       buffer.setSize(renderer.domElement.width, renderer.domElement.height);
       renderer.setRenderTarget(buffer);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      site.visible = level !== last;
+      site.position.z = 0;
       grid.visible = ground.visible = true;
       slice(level);
       fade.uniforms.opacity.value = 1 - ease(clamp((fraction - 0.18) / 0.82));

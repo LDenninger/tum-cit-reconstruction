@@ -5,7 +5,7 @@
   color-scheme: dark;
   --cyan: #8af5ff;
   --edge: rgba(207, 239, 255, 0.19);
-  --gutter: clamp(20px, 3vw, 54px);
+  --gutter: 20px;
 }
 body {
   margin: 0;
@@ -57,10 +57,10 @@ header,
 header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  left: var(--gutter);
-  right: var(--gutter);
-  top: max(4vh, env(safe-area-inset-top));
+  gap: 8px;
+  left: max(var(--gutter), env(safe-area-inset-left));
+  right: max(var(--gutter), env(safe-area-inset-right));
+  top: max(var(--gutter), env(safe-area-inset-top));
   pointer-events: none;
 }
 header :is(a, button) {
@@ -68,7 +68,7 @@ header :is(a, button) {
 }
 h1 {
   margin: 0 auto 0 0;
-  font-size: clamp(20px, 1.8vw, 29px);
+  font-size: clamp(16px, 4.6vw, 22px);
   font-weight: 550;
   letter-spacing: -0.025em;
   text-shadow: 0 1px 14px #000b;
@@ -80,7 +80,7 @@ button {
   font: inherit;
 }
 button,
-.download {
+header a {
   border: none;
   background: none;
   display: flex;
@@ -107,7 +107,6 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.download,
 .round,
 #levels,
 dialog {
@@ -116,25 +115,12 @@ dialog {
   backdrop-filter: blur(20px);
   box-shadow: 0 4px 24px #01061326;
 }
-.download,
 .round {
-  height: 44px;
-  border-radius: 24px;
-}
-.round {
+  flex: none;
   width: 44px;
-}
-.download {
-  padding: 0 19px;
-  gap: 9px;
-  font-size: 13px;
-  font-weight: 550;
+  height: 44px;
+  border-radius: 50%;
   text-decoration: none;
-  background: #eefaff;
-  color: #081522;
-}
-.download svg {
-  width: 17px;
 }
 .rail {
   display: flex;
@@ -317,9 +303,6 @@ form button {
     border-color: var(--cyan);
     background: #253b51;
   }
-  .download:hover {
-    background: var(--cyan);
-  }
   .shots button:hover {
     transform: translateY(-5px);
     border-color: #fff;
@@ -330,21 +313,9 @@ form button {
   }
 }
 @media (max-width: 740px) {
-  header {
-    gap: 7px;
-    top: max(22px, env(safe-area-inset-top));
-  }
-  h1 {
-    font-size: clamp(17px, 4.4vw, 23px);
-  }
-  .download span {
-    display: none;
-  }
-  .round,
-  .download {
+  .rail .round {
     width: 39px;
     height: 39px;
-    padding: 0;
   }
   .rail {
     flex-direction: row;
@@ -377,13 +348,6 @@ form button {
   }
 }
 @media (max-height: 500px) {
-  header {
-    top: 12px;
-  }
-  h1 {
-    font-size: 19px;
-    margin-top: 3px;
-  }
   .rail {
     z-index: 3;
     top: 48%;
